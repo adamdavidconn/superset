@@ -74,6 +74,7 @@ from flask_babel import gettext as __
 from flask_sqlalchemy import SQLAlchemy
 from markupsafe import Markup
 from pandas.api.types import infer_dtype
+from pandas.api.types import is_datetime64_any_dtype
 from pandas.core.dtypes.common import is_numeric_dtype
 from sqlalchemy import event, exc, inspect, select, Text
 from sqlalchemy.dialects.mysql import LONGTEXT, MEDIUMTEXT
@@ -2002,6 +2003,11 @@ def _process_datetime_column(
                     col.col_label,
                 )
     else:
+        # Skip numeric columns that have no explicit format so plain integers
+        # are not misinterpreted as nanosecond timestamps.
+        if not col.timestamp_format and is_numeric_dtype(df[col.col_label]):
+            return
+
         # Try to detect format if not specified
         format_to_use = col.timestamp_format or detect_datetime_format(
             df[col.col_label]
@@ -2052,10 +2058,13 @@ def normalize_dttm_col(
 
         _process_datetime_column(df, _col)
 
-        if _col.offset:
-            df[_col.col_label] += timedelta(hours=_col.offset)
-        if _col.time_shift is not None:
-            df[_col.col_label] += parse_human_timedelta(_col.time_shift)
+        if (_col.offset or _col.time_shift is not None) and is_datetime64_any_dtype(
+            df[_col.col_label]
+        ):
+            if _col.offset:
+                df[_col.col_label] += timedelta(hours=_col.offset)
+            if _col.time_shift is not None:
+                df[_col.col_label] += parse_human_timedelta(_col.time_shift)
 
 
 def parse_boolean_string(bool_str: str | None) -> bool:
