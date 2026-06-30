@@ -21,6 +21,10 @@ import { styled, css, useTheme } from '@apache-superset/core/theme';
 import { Global } from '@emotion/react';
 import Component from './Calendar';
 
+function componentWillUnmount() {
+  document.querySelectorAll('.d3-tip').forEach(el => el.remove());
+}
+
 // Type-erase the render function to allow flexible prop spreading in the wrapper.
 // The Calendar render function has typed props, but the wrapper passes props via spread
 // which TypeScript cannot verify at compile time. Props are validated at runtime.
@@ -29,6 +33,7 @@ const ReactComponent = reactify(
     container: HTMLDivElement,
     props: Record<string, unknown>,
   ) => void,
+  { componentWillUnmount },
 );
 
 interface CalendarWrapperProps {
