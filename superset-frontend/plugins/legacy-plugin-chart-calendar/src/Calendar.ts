@@ -26,10 +26,39 @@ import { convertUTCTimestampToLocal } from './utils';
 
 // The vendor file is @ts-nocheck, so its export lacks type info.
 // Define a minimal constructor interface for use in this file.
+interface D3TipInstance {
+  hide(): void;
+  destroy(): void;
+}
+
 interface CalHeatMapInstance {
   init(config: Record<string, unknown>): void;
+  tip: D3TipInstance;
+  legendTip: D3TipInstance;
 }
 const CalHeatMap = CalHeatMapImport as unknown as new () => CalHeatMapInstance;
+
+/**
+ * Registry of d3-tip instances keyed by their container element so
+ * they can be cleaned up on re-render and unmount, preventing
+ * orphaned tooltip divs from lingering in document.body.
+ */
+const tipsRegistry = new WeakMap<Element, D3TipInstance[]>();
+
+export function destroyTips(element: Element): void {
+  const tips = tipsRegistry.get(element);
+  if (tips) {
+    tips.forEach(tip => {
+      try {
+        tip.hide();
+        tip.destroy();
+      } catch {
+        // Tip element may already have been removed from the DOM
+      }
+    });
+    tipsRegistry.delete(element);
+  }
+}
 
 interface CalendarData {
   data: Record<string, Record<string, number>>;
@@ -78,6 +107,9 @@ function Calendar(element: HTMLElement, props: CalendarProps) {
     theme,
   } = props;
 
+  // Remove any d3-tip tooltip elements left over from a previous render
+  destroyTips(element);
+
   const container = d3Select(element)
     .classed('superset-legacy-chart-calendar', true)
     .style('height', height);
@@ -91,6 +123,8 @@ function Calendar(element: HTMLElement, props: CalendarProps) {
   const metricsData = data.data;
 
   const METRIC_TEXT = t('Metric');
+
+  const newTips: D3TipInstance[] = [];
 
   Object.keys(metricsData).forEach(metric => {
     const calContainer = div.append('div');
@@ -118,6 +152,7 @@ function Calendar(element: HTMLElement, props: CalendarProps) {
     const legendColors = legend.map(x => colorScale(x));
 
     const cal = new CalHeatMap();
+    newTips.push(cal.tip, cal.legendTip);
     cal.init({
       start: convertUTCTimestampToLocal(data.start),
       data: timestamps,
@@ -148,6 +183,8 @@ function Calendar(element: HTMLElement, props: CalendarProps) {
       subDomainTextFormat,
     });
   });
+
+  tipsRegistry.set(element, newTips);
 }
 
 Calendar.displayName = 'Calendar';
