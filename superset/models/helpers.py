@@ -1588,11 +1588,12 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
     ) -> tuple[tuple[str, str | None], ...]:
         """``(label, python_date_format)`` for the columns whose values should be
         normalized to datetimes: base-axis / granularity columns (aggregated
-        charts), plus raw/unaggregated temporal columns that declare a
-        ``python_date_format``. The raw columns are gated on the declared format
-        rather than ``is_dttm`` alone so a plain integer column is not misread as
-        nanosecond timestamps. The format is resolved here with a single column
-        lookup per label so callers need not look it up again."""
+        charts), plus all other temporal columns selected in the query.
+        Including all ``is_dttm`` columns ensures dataset-level settings like
+        ``offset`` (HOURS OFFSET) are applied to every temporal column, not
+        only the column chosen as the chart's time axis.  Integer columns
+        without a declared format are protected from misinterpretation at
+        the parsing stage in ``_process_datetime_column``."""
 
         def _resolve(label: str | None) -> tuple[bool, str | None]:
             """``(is_dttm, python_date_format)`` from one ``get_column`` lookup."""
@@ -1620,7 +1621,7 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
             if label in seen:
                 continue
             is_dttm, fmt = _resolve(label)
-            if is_dttm and fmt:
+            if is_dttm:
                 labels.append((label, fmt))
                 seen.add(label)
         return tuple(labels)
