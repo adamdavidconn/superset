@@ -180,6 +180,13 @@ export interface BaseSelectProps extends AntdExposedProps {
   ref: Ref<RefSelectProps>;
 
   dropdownStyle?: React.CSSProperties;
+
+  /**
+   * Whether the dropdown menu and the select input are the same width.
+   * Set to false to auto-adjust the dropdown width to fit content.
+   * True by default.
+   */
+  popupMatchSelectWidth?: boolean | number;
 }
 
 export interface SelectProps extends BaseSelectProps {
